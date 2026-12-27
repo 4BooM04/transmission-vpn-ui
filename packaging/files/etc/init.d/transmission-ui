@@ -1,0 +1,25 @@
+#!/bin/sh /etc/rc.common
+
+START=99
+STOP=10
+USE_PROCD=1
+
+PROG=/usr/bin/transmission-ui
+
+start_service() {
+	LAN_IP="$(uci -q get network.lan.ipaddr 2>/dev/null | cut -d/ -f1)"
+	[ -n "$LAN_IP" ] || LAN_IP="192.168.8.1"
+
+	procd_open_instance
+	procd_set_param command "$PROG" \
+		-listen "${LAN_IP}:9092" \
+		-rpc http://127.0.0.1:9091 \
+		-mmdb /etc/transmission-ui/dbip-country-lite.mmdb \
+		-settings /etc/transmission/settings.json \
+		-restore-script /usr/libexec/transmission-ui/restore.sh \
+		-state-dir /etc/transmission-ui
+	procd_set_param respawn
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}

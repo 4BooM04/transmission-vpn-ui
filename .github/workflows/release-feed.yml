@@ -1,0 +1,81 @@
+name: Release opkg Feed
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version (defaults to 1.0.0)'
+        required: false
+        default: '1.0.0'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+
+      - name: Run Go tests
+        run: go test ./...
+
+      - name: Restore opkg signing key
+        env:
+          OPKG_SIGNING_KEY: ${{ secrets.OPKG_SIGNING_KEY }}
+        run: |
+          if [ -z "$OPKG_SIGNING_KEY" ]; then
+            echo "ERROR: OPKG_SIGNING_KEY secret is not set" >&2
+            exit 1
+          fi
+          mkdir -p .keys
+          printf '%s' "$OPKG_SIGNING_KEY" | base64 -d > .keys/opkg.sec
+          chmod 600 .keys/opkg.sec
+
+      - name: Build signed multi-arch opkg feed
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version || '1.0.0' }}
+        run: |
+          VERSION="${VERSION#v}" ./packaging/build_feed.sh
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/feed
+
+  deploy-pages:
+    needs: build-feed
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

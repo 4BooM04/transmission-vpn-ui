@@ -1,0 +1,6 @@
+build/
+dist/
+.keys/
+web/node_modules/
+web/dist/
+.DS_Store

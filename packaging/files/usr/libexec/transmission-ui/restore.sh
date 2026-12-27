@@ -113,6 +113,7 @@ check_health() {
 	PROBLEMS=""
 	uid="$(get_tr_uid)"
 	[ -x /usr/bin/transmission-daemon ] || PROBLEMS="$PROBLEMS daemon-not-installed"
+	[ -d /etc/transmission/resume ] && [ -d /etc/transmission/torrents ] || PROBLEMS="$PROBLEMS config-dir-subdirs-missing"
 	command -v wg >/dev/null 2>&1 || PROBLEMS="$PROBLEMS wireguard-tools-missing"
 	command -v curl >/dev/null 2>&1 || PROBLEMS="$PROBLEMS curl-missing"
 	pid="$(daemon_pid)"
@@ -316,6 +317,8 @@ id "$TR_USER" >/dev/null 2>&1 || die "user $TR_USER does not exist after install
 
 # ---------------------------------------------------------- 5. UCI config
 mkdir -p "$DOWNLOAD_DIR" 2>/dev/null
+mkdir -p /etc/transmission/resume /etc/transmission/torrents /etc/transmission/blocklists
+chown -R "$TR_USER:$TR_GROUP" /etc/transmission
 uci -q get transmission.@transmission[0] >/dev/null 2>&1 || uci add transmission transmission >/dev/null
 T='transmission.@transmission[0]'
 setdef() { uci -q get "$T.$1" >/dev/null 2>&1 || uci set "$T.$1=$2"; }

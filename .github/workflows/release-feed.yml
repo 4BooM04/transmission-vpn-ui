@@ -38,13 +38,17 @@ jobs:
         working-directory: web
         run: npm ci
 
+      - name: Build frontend
+        working-directory: web
+        run: npm run check && npm run build
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.25'
 
       - name: Run Go tests
-        run: go test ./...
+        run: go test -v ./...
 
       - name: Restore opkg signing key
         env:
